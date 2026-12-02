@@ -15,7 +15,7 @@ const CONFIG = {
   unitPrice: 0.05, startHour: 8, endHour: 20,
   cities: ["南昌","九江","景德镇","萍乡","新余","鹰潭","赣州","宜春","上饶","吉安","抚州"],
   // 日期写成 YYYY-MM-DD，每天只维护一行。除备注外，一律填非负整数；没有数据就不填，不要用 0 占位。
-  // plan：当天云信＋直签合计，按上面 11 个地市的固定顺序填写，供当天分批滚动测算。
+  // plan：当天云信 + MAS 合计，按上面 11 个地市的固定顺序填写，供当天分批滚动测算。
   // final：次日核定后的当日实际量，同一行追加即可；累计只取活动起始日起连续核定、且已结束的业务日。
   // prior：去年同一统计日的全省发送量（条），可省略。缺任何一期对比数，就不报同比。
   // scene：可选，只填允许公开展示的昨日案例；不填客户号码、客户名单等信息。
@@ -62,8 +62,8 @@ const CONFIG = {
     <section class="panel live-panel overview" aria-labelledby="summary-heading">
       <div class="section-head"><h2 id="summary-heading">整体情况</h2><span data-scope></span></div>
       <div class="score-pair overview-scores">
-        <div class="score"><span>今日发送量</span><strong data-live-volume>0.00</strong><small>万条</small></div>
-        <div class="score"><span>预计今日收入</span><strong data-live-income>0.000</strong><small>万元</small></div>
+        <div class="score"><span class="live-label">预计今日实时发送量<i class="rise" aria-hidden="true"></i></span><strong class="live-number" data-live-volume>—</strong><small>万条</small></div>
+        <div class="score"><span class="live-label">预计今日实时收入<i class="rise" aria-hidden="true"></i></span><strong class="live-number" data-live-income>—</strong><small>万元</small></div>
         <div class="score"><span>累计发送量</span><strong data-confirmed-volume>3,346.00</strong><small>万条</small></div>
         <div class="score"><span>预计累计收入</span><strong data-confirmed-income>167.30</strong><small>万元</small></div>
       </div>
@@ -74,7 +74,7 @@ const CONFIG = {
 
     <section class="panel live-panel" aria-labelledby="live-heading">
       <div class="section-head"><h2 id="live-heading">今日播报</h2><span data-day></span></div>
-      <div class="dispatch" aria-label="最近展示批次"><span class="dispatch-label"><i aria-hidden="true"></i> 最新批次</span><strong data-batch-city>赣州</strong><span data-batch-increase>+8,400 条</span><span class="dispatch-income" data-batch-income>预计收入 +420 元</span></div>
+      <div class="dispatch" aria-label="最新发展"><span class="dispatch-label"><i aria-hidden="true"></i> 最新发展</span><strong data-batch-city>—</strong><span data-batch-increase></span><span class="dispatch-income" data-batch-income></span></div>
       <div class="sub-head"><h3>今日地市发送情况</h3><span>万条 / 万元</span></div>
       <div class="city-deck"><ul class="city-grid" data-live-cities></ul><div class="subtotal" aria-label="今日全省合计"><span>全省合计</span><strong data-day-subcount></strong><strong class="amount" data-day-submoney></strong></div></div>
     </section>
@@ -286,6 +286,21 @@ const CONFIG = {
   #newyear-reference-proof .score strong { color: #fff0bd; font: 700 65px/1.02 Bahnschrift,"Arial Narrow",Arial,sans-serif; font-variant-numeric: tabular-nums; text-shadow: 0 0 12px #ffda7f6b,0 0 25px #e6793b45; white-space: nowrap; }
   #newyear-reference-proof .confirmed-scores .score strong { font-size: 43px; }
   #newyear-reference-proof .score small { color: var(--muted); font-size: 12px; }
+  #newyear-reference-proof .live-label { display:inline-flex; align-items:center; justify-content:center; gap:5px; }
+  #newyear-reference-proof .rise { display:none; position:relative; flex:0 0 12px; width:12px; height:16px; color:var(--gold); }
+  #newyear-reference-proof.is-sending .rise { display:inline-block; }
+  #newyear-reference-proof .rise::before, #newyear-reference-proof .rise::after { content:""; position:absolute; left:3px; top:7px; width:7px; height:7px; border-top:2px solid currentColor; border-left:2px solid currentColor; transform:rotate(45deg); }
+  #newyear-reference-proof.is-sending .rise::before, #newyear-reference-proof.is-sending .rise::after { animation:jx-rise 1.8s ease-in-out infinite; }
+  #newyear-reference-proof.is-sending .rise::after { animation-delay:-.9s; }
+  @keyframes jx-rise { 0% {opacity:0; transform:translateY(4px) rotate(45deg);} 40% {opacity:1;} 100% {opacity:0;transform:translateY(-5px) rotate(45deg);} }
+  #newyear-reference-proof .score .live-number { display:inline-flex; align-items:flex-start; text-shadow:none; filter:drop-shadow(0 0 7px #ffda7f55) drop-shadow(0 0 12px #e6793b40); }
+  #newyear-reference-proof .digit-window { display:inline-block; overflow:hidden; width:1ch; height:1.02em; line-height:1.02em; }
+  #newyear-reference-proof .digit-band { display:block; text-align:center; line-height:inherit; }
+  #newyear-reference-proof .digit-band::after { content:attr(data-next); display:block; line-height:inherit; }
+  @media(prefers-reduced-motion:reduce) {
+    #newyear-reference-proof.is-sending .rise::before { animation:none; transform:rotate(45deg); }
+    #newyear-reference-proof.is-sending .rise::after { display:none; }
+  }
   #newyear-reference-proof .dispatch { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; min-height: 32px; padding: 4px 10px; background: #4202076e; border-block: 1px solid #e9ad5733; color: #f5c98f; font-size: 12px; font-variant-numeric: tabular-nums; }
   #newyear-reference-proof .dispatch-label { color: #ffe3aa; white-space: nowrap; }
   #newyear-reference-proof .dispatch-label i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); margin-right: 3px; vertical-align: 1px; }
@@ -465,7 +480,7 @@ const CONFIG = {
   const start = demo ? "2027-01-01" : CONFIG.startDate;
   const finish = demo ? "2027-03-31" : CONFIG.endDate;
   document.title = CONFIG.title;
-  set($("h1"),CONFIG.title);set($(".title p"),start.replaceAll("-",".")+" 至 "+finish.slice(5).replace("-","."));
+  set($("h1"),CONFIG.title);set($(".title p"),start.replaceAll("-",".")+" 至 "+finish.slice(5).replace("-",".")+(demo?" · 演示场景":""));
   // 同一业务日、同一时刻总是得出同一个结果；浏览器刷新不会从零重播。
   function random(seed) {
     let n=2166136261;
@@ -490,7 +505,7 @@ const CONFIG = {
   function atTime(events,time) {
     let lo=0,hi=events.length;
     while(lo<hi){const mid=(lo+hi)>>>1;if(events[mid].at<=time)lo=mid+1;else hi=mid;}
-    return lo?events[lo-1]:null;
+    return lo;
   }
   function row(name,rank) {
     const li=document.createElement("li");li.className="city-row"+(rank?" ranked":"");
@@ -504,7 +519,30 @@ const CONFIG = {
     r.bar.style.width=(max&&val?100*val/max:0)+"%";
   }
   const live=CONFIG.cities.map(c=>row(c,null));$("[data-live-cities]").replaceChildren(...live.map(r=>r.li));
-  const model={day:"",events:[],plan:null,values:[],recent:""};
+  const model={day:"",events:[],plan:null,values:[],latest:[]};
+  const reduceMotion=matchMedia("(prefers-reduced-motion: reduce)");
+  function wheel(selector,format,decimals) {
+    const host=$(selector),prefix=document.createElement("span"),mask=document.createElement("span"),band=document.createElement("span");
+    mask.className="digit-window";band.className="digit-band";mask.append(band);host.replaceChildren(prefix,mask);
+    host.setAttribute("role","img");prefix.setAttribute("aria-hidden","true");mask.setAttribute("aria-hidden","true");
+    let base=-1,end=-1,first=0,last=0;
+    return (a,b,t)=>{
+      if(a===null){set(prefix,"—");set(band,"");host.setAttribute("aria-label","暂无报送");mask.hidden=true;base=-1;return;}
+      mask.hidden=false;
+      if(a!==base||b!==end){
+        base=a;end=b;
+        const target=format(b);
+        first=Number(format(a).replace(/[,.]/g,""));last=Number(target.replace(/[,.]/g,""));
+        host.setAttribute("aria-label",target);
+      }
+      const pos=first+(last-first)*t,whole=Math.floor(pos),digit=whole%10;
+      const display=(decimals===2?n2:n3).format(whole/(10**decimals));
+      set(prefix,display.slice(0,-1));set(band,String(digit));
+      if(band.dataset.next!==String((digit+1)%10))band.dataset.next=String((digit+1)%10);
+      band.style.transform="translateY("+(-(pos-whole)*1.02).toFixed(3)+"em)";
+    };
+  }
+  const volumeWheel=wheel("[data-live-volume]",count,2),incomeWheel=wheel("[data-live-income]",cash,3);
   function chart(points) {
     const el=$("[data-chart]"), hasPrior=points.length>0&&points.every(p=>p.prior!==undefined);
     $(".chart-legend span:nth-child(2)").hidden=!hasPrior;
@@ -527,7 +565,7 @@ const CONFIG = {
     el.setAttribute("aria-label","截至"+short(points.at(-1).date)+"累计"+count(accum)+"万条，"+(hasPrior?"去年同期"+count(last)+"万条":"暂无可比数据"));
   }
   function dayView(day) {
-    model.day=day;model.values=[];model.recent="";
+    model.day=day;model.values=[];model.latest=[];
     model.plan=day<start||day>finish?null:(days[day]?.plan??days[day]?.final??null);
     model.events=CONFIG.cities.map((_,i)=>schedule(day,i,model.plan?.[i]||0));
     const totals=zeros(),points=[];
@@ -535,9 +573,9 @@ const CONFIG = {
       const v=days[d];v.final.forEach((x,i)=>totals[i]+=x);points.push({date:d,volume:sum(v.final),prior:v.prior});
     }
     const has=!!points.length,latest=points.at(-1)?.date,all=sum(totals);
-    field("scope",(demo?"数据预览 · ":"")+"云信＋直签"+(has?" · 累计截至"+short(latest):""));
-    field("day",short(day)+(demo?" · 数据预览":day<start?" · 尚未开始":day>finish?" · 活动已结束":model.plan?" · 滚动测算":" · 待报送"));
-    field("cutoff",has?(demo?"预览数据":"已确认日报")+" · "+short(start)+"至"+short(latest):"暂无核定日报");
+    field("scope","云信 + MAS");
+    field("day",short(day)+(demo?"":day<start?" · 尚未开始":day>finish?" · 活动已结束":model.plan?"":" · 待报送"));
+    field("cutoff",has?(demo?"":"已确认日报 · ")+short(start)+"至"+short(latest):"暂无核定日报");
     field("confirmed-volume",has?count(all):"—");field("confirmed-income",has?n2.format(all*CONFIG.unitPrice/10000):"—");
     field("total-subcount",(has?count(all):"—")+" 万条");field("total-submoney",(has?cash(all):"—")+" 万元");
     const order=totals.map((v,i)=>i).sort((i,j)=>totals[j]-totals[i]);
@@ -549,29 +587,50 @@ const CONFIG = {
     set($(".scene-content > div > p:last-child"),scene?.text||"");
     const detail=$(".scene-content details");detail.hidden=!scene?.template;detail.open=false;set(detail.querySelector("p"),scene?.template||"");
   }
+  let timer=0;
   function tick(now=Date.now()) {
+    clearTimeout(timer);
     const bj=new Date(now+8*3600000).toISOString(),day=demo?"2027-01-18":bj.slice(0,10);
-    const wall=Number(bj.slice(11,13))*3600+Number(bj.slice(14,16))*60+Number(bj.slice(17,19));
-    const elapsed=demo?Math.floor(wall/86400*(CONFIG.endHour-CONFIG.startHour)*3600):wall-CONFIG.startHour*3600;
+    const wall=((now+8*3600000)%dayMs)/1000,duration=(CONFIG.endHour-CONFIG.startHour)*3600;
+    const speed=demo?duration/86400:1,elapsed=demo?wall*speed:wall-CONFIG.startHour*3600;
     field("clock-date",bj.slice(0,10)+" · 北京时间");field("clock",bj.slice(11,19));
     if(model.day!==day)dayView(day);
-    const entries=model.events.map(events=>atTime(events,elapsed));
-    const vals=entries.map(e=>e?.total||0),total=sum(vals),scale=Math.max(1,...vals);
+    const entries=[],vals=[];let base=0,booked=0,unshown=0,next=Infinity;
+    // 只把已经到达的增量摊开显示。用业务时钟推导进度，切换标签、刷新或重叠到达都不会重播。
+    model.events.forEach((events,i)=>{
+      const ix=atTime(events,elapsed),e=events[ix-1],target=e?.total||0;
+      entries.push(e);if(ix<events.length)next=Math.min(next,events[ix].at);
+      let pending=0,moving=0;
+      if(!reduceMotion.matches)for(let j=ix-1;j>=0;j--){
+        const b=events[j],age=elapsed-b.at,length=Math.min(1.65*speed,duration-b.at);
+        if(age>=length||length<=0)break;
+        const p=Math.max(0,age/length);
+        moving+=b.amount;pending+=b.amount*(1-p*p*(3-2*p));
+      }
+      base+=target-moving;booked+=target;unshown+=pending;vals[i]=Math.round(target-pending);
+    });
+    const total=sum(vals),scale=Math.max(1,...vals);
     const known=model.plan!==null,oldMax=Math.max(1,...model.values);
     vals.forEach((v,i)=>{
       if(model.values[i]!==v||oldMax!==scale)write(live[i],known?v:null,scale);
-      if(model.values[i]!==undefined&&v>model.values[i]){
+      if(model.values[i]!==undefined&&entries[i]!==model.latest[i]&&entries[i]&&!reduceMotion.matches){
         live[i].li.classList.add("flash");setTimeout(()=>live[i].li.classList.remove("flash"),600);
       }
     });
-    model.values=vals;field("live-volume",known?count(total):"—");field("live-income",known?cash(total):"—");
+    model.values=vals;model.latest=entries;
+    const fraction=booked===base?1:Math.max(0,Math.min(1,1-unshown/(booked-base)));
+    volumeWheel(known?base:null,booked,fraction);incomeWheel(known?base:null,booked,fraction);
+    board.classList.toggle("is-sending",known&&elapsed>=0&&elapsed<duration&&(Number.isFinite(next)||booked>base));
     field("day-subcount",(known?count(total):"—")+" 万条");field("day-submoney",(known?cash(total):"—")+" 万元");
     let idx=-1;entries.forEach((e,i)=>{if(e&&(idx<0||e.at>entries[idx].at))idx=i;});
-    field("batch-city",idx<0?(known?"暂无批次":"暂无报送"):CONFIG.cities[idx]);
+    field("batch-city",idx<0?(known?"暂无新增":"暂无报送"):CONFIG.cities[idx]);
     field("batch-increase",idx<0?"":"+"+fmt(entries[idx].amount)+" 条");
     field("batch-income",idx<0?"":"预计收入 +"+fmt(entries[idx].amount*CONFIG.unitPrice)+" 元");
+    const untilNext=(next-elapsed)*1000/speed;
+    if(!document.hidden)timer=setTimeout(tick,booked>base?32:Math.max(16,Math.min(1000-now%1000,untilNext)));
   }
-  tick();setInterval(tick,1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)tick();});
+  tick();document.addEventListener("visibilitychange",()=>{clearTimeout(timer);if(!document.hidden)tick();});
+  reduceMotion.addEventListener("change",()=>tick());
 })();
 
 </script></body></html>
