@@ -15,7 +15,8 @@ const CONFIG = {
   unitPrice: 0.05, startHour: 8, endHour: 20,
   cities: ["南昌","九江","景德镇","萍乡","新余","鹰潭","赣州","宜春","上饶","吉安","抚州"],
   // 日期写成 YYYY-MM-DD，每天只维护一行。除备注外，一律填非负整数；没有数据就不填，不要用 0 占位。
-  // plan：当天云信 + MAS 合计，按上面 11 个地市的固定顺序填写，供当天分批滚动测算。
+  // plan：可选的当天参考量，不是实绩。没填时，用前7个自然日内各地市已核定量的中位数估算。
+  // 既没有参考量也没有近期核定日报时，不猜测当日业务量。北京时间08:00前为零，20:00起停算。
   // final：次日核定后的当日实际量，同一行追加即可；累计只取活动起始日起连续核定、且已结束的业务日。
   // prior：去年同一统计日的全省发送量（条），可省略。缺任何一期对比数，就不报同比。
   // scene：可选，只填允许公开展示的昨日案例；不填客户号码、客户名单等信息。
@@ -25,7 +26,7 @@ const CONFIG = {
   //   scene:{area:"赣州",category:"商圈促消费",title:"年货节权益提醒",text:"填已核实的场景成效",template:"填可公开复用的模板"} },
   days: {
   },
-  // 没有正式日报时显示带标识的样稿。填入首条业务数据后自动退出预览。
+  // 活动开始前、且没有业务数据时，才显示带标识的演示。到活动首日自动停用演示数据。
   previewWhenEmpty: true
 };
 </script>
@@ -462,25 +463,23 @@ const CONFIG = {
     }
   }
   try { validate(); } catch (e) { board.replaceChildren(); const p=document.createElement("p");p.setAttribute("role","alert");p.style.padding="24px";p.textContent="数据配置待核对："+e.message;board.append(p);return; }
-  const demo = !Object.keys(CONFIG.days).length && CONFIG.previewWhenEmpty;
+  const canDemo = !Object.keys(CONFIG.days).length && CONFIG.previewWhenEmpty;
   function demoDays() {
     const cities=[7229000,4856000,1383000,1086000,822000,693000,6061000,3020000,3729000,2529000,2052000];
     const curve=[0,.033,.071,.121,.160,.211,.265,.303,.369,.429,.487,.546,.613,.692,.774,.850,.917,1];
     const prev=[0,.037,.082,.130,.183,.225,.283,.328,.388,.443,.492,.551,.614,.675,.747,.825,.912,1];
     const rows={};
-    for(let i=1;i<curve.length;i++) rows[nextDay("2027-01-01",i-1)]={
+    for(let i=1;i<curve.length;i++) rows[nextDay(start,i-1)]={
       final:cities.map(v=>Math.round(v*curve[i])-Math.round(v*curve[i-1])),
       prior:Math.round(30643000*prev[i])-Math.round(30643000*prev[i-1])
     };
-    rows["2027-01-17"].scene={area:"赣州",category:"商圈促消费",title:"年货节权益提醒",text:"围绕活动预热和优惠券到期触达，昨日发送 8.60 万条。",template:"【商户名称】您的年货节消费券将于【日期】到期，请在有效期内使用。"};
-    rows["2027-01-18"]={plan:[2140000,1580000,425000,290000,275000,182000,2650000,910000,1280000,795000,625000]};
+    rows[nextDay(start,16)].scene={area:"赣州",category:"商圈促消费",title:"年货节权益提醒",text:"围绕活动预热和优惠券到期触达，昨日发送 8.60 万条。",template:"【商户名称】您的年货节消费券将于【日期】到期，请在有效期内使用。"};
     return rows;
   }
-  const days = demo ? demoDays() : CONFIG.days;
-  const start = demo ? "2027-01-01" : CONFIG.startDate;
-  const finish = demo ? "2027-03-31" : CONFIG.endDate;
+  const start=CONFIG.startDate,finish=CONFIG.endDate;
+  let demo,days;
   document.title = CONFIG.title;
-  set($("h1"),CONFIG.title);set($(".title p"),start.replaceAll("-",".")+" 至 "+finish.slice(5).replace("-",".")+(demo?" · 演示场景":""));
+  set($("h1"),CONFIG.title);
   // 同一业务日、同一时刻总是得出同一个结果；浏览器刷新不会从零重播。
   function random(seed) {
     let n=2166136261;
@@ -491,7 +490,8 @@ const CONFIG = {
     if(!goal)return [];
     const rng=random(date+"/"+index), size=Math.min(9000,Math.max(1,Math.round(goal/(850+rng()*650))));
     const duration=(CONFIG.endHour-CONFIG.startHour)*3600;
-    const profile=[.46,.90,1.08,1.20,.75,.62,1.03,1.18,1.12,1.02,.79,.53];
+    // 发送窗口内的估算权重，不代表实测小时量。清晨缓启，午间回落，傍晚收尾。
+    const profile=[.015,.055,.10,.135,.065,.075,.14,.15,.115,.08,.05,.02];
     const mass=sum(profile), waves=Array.from({length:size},()=>.25+1.6*rng());
     const weight=sum(waves);let cumul=0,assigned=0;
     return waves.map((w,i)=>{
@@ -506,6 +506,20 @@ const CONFIG = {
     let lo=0,hi=events.length;
     while(lo<hi){const mid=(lo+hi)>>>1;if(events[mid].at<=time)lo=mid+1;else hi=mid;}
     return lo;
+  }
+  function estimateFor(day) {
+    if(day<start||day>finish)return null;
+    if(days[day]?.plan)return days[day].plan;
+    const recent=[];
+    for(let i=1;i<=7;i++){
+      const d=nextDay(day,-i);
+      if(d>=start && days[d]?.final)recent.push(days[d].final);
+    }
+    if(!recent.length)return null;
+    return CONFIG.cities.map((_,i)=>{
+      const values=recent.map(v=>v[i]).sort((a,b)=>a-b),n=values.length;
+      return Math.floor((values[(n-1)>>1]+values[n>>1])/2);
+    });
   }
   function row(name,rank) {
     const li=document.createElement("li");li.className="city-row"+(rank?" ranked":"");
@@ -566,7 +580,8 @@ const CONFIG = {
   }
   function dayView(day) {
     model.day=day;model.values=[];model.latest=[];
-    model.plan=day<start||day>finish?null:(days[day]?.plan??days[day]?.final??null);
+    model.plan=estimateFor(day);
+    live.forEach(r=>r.li.classList.remove("flash"));
     model.events=CONFIG.cities.map((_,i)=>schedule(day,i,model.plan?.[i]||0));
     const totals=zeros(),points=[];
     for(let d=start;d<day&&d<=finish&&days[d]?.final;d=nextDay(d,1)){
@@ -574,7 +589,6 @@ const CONFIG = {
     }
     const has=!!points.length,latest=points.at(-1)?.date,all=sum(totals);
     field("scope","云信 + MAS");
-    field("day",short(day)+(demo?"":day<start?" · 尚未开始":day>finish?" · 活动已结束":model.plan?"":" · 待报送"));
     field("cutoff",has?(demo?"":"已确认日报 · ")+short(start)+"至"+short(latest):"暂无核定日报");
     field("confirmed-volume",has?count(all):"—");field("confirmed-income",has?n2.format(all*CONFIG.unitPrice/10000):"—");
     field("total-subcount",(has?count(all):"—")+" 万条");field("total-submoney",(has?cash(all):"—")+" 万元");
@@ -590,9 +604,16 @@ const CONFIG = {
   let timer=0;
   function tick(now=Date.now()) {
     clearTimeout(timer);
-    const bj=new Date(now+8*3600000).toISOString(),day=demo?"2027-01-18":bj.slice(0,10);
+    const bj=new Date(now+8*3600000).toISOString(),calendarDay=bj.slice(0,10);
+    const useDemo=Boolean(canDemo&&calendarDay<start);
+    if(useDemo!==demo){
+      demo=useDemo;days=demo?demoDays():CONFIG.days;model.day="";
+      set($(".title p"),start.replaceAll("-",".")+" 至 "+finish.slice(5).replace("-",".")+(demo?" · 演示场景":""));
+    }
+    const sampleDay=demo?nextDay(start,17):null,day=demo?(sampleDay<finish?sampleDay:finish):calendarDay;
     const wall=((now+8*3600000)%dayMs)/1000,duration=(CONFIG.endHour-CONFIG.startHour)*3600;
-    const speed=demo?duration/86400:1,elapsed=demo?wall*speed:wall-CONFIG.startHour*3600;
+    const elapsed=wall-CONFIG.startHour*3600;
+    const inCampaign=day>=start&&day<=finish,before=elapsed<0,closed=elapsed>=duration;
     field("clock-date",bj.slice(0,10)+" · 北京时间");field("clock",bj.slice(11,19));
     if(model.day!==day)dayView(day);
     const entries=[],vals=[];let base=0,booked=0,unshown=0,next=Infinity;
@@ -601,8 +622,8 @@ const CONFIG = {
       const ix=atTime(events,elapsed),e=events[ix-1],target=e?.total||0;
       entries.push(e);if(ix<events.length)next=Math.min(next,events[ix].at);
       let pending=0,moving=0;
-      if(!reduceMotion.matches)for(let j=ix-1;j>=0;j--){
-        const b=events[j],age=elapsed-b.at,length=Math.min(1.65*speed,duration-b.at);
+      if(!closed&&!reduceMotion.matches)for(let j=ix-1;j>=0;j--){
+        const b=events[j],age=elapsed-b.at,length=Math.min(1.65,duration-b.at);
         if(age>=length||length<=0)break;
         const p=Math.max(0,age/length);
         moving+=b.amount;pending+=b.amount*(1-p*p*(3-2*p));
@@ -610,23 +631,26 @@ const CONFIG = {
       base+=target-moving;booked+=target;unshown+=pending;vals[i]=Math.round(target-pending);
     });
     const total=sum(vals),scale=Math.max(1,...vals);
-    const known=model.plan!==null,oldMax=Math.max(1,...model.values);
+    const known=model.plan!==null||(inCampaign&&before),oldMax=Math.max(1,...model.values);
+    const stage=!inCampaign?(day<start?"活动未开始":"活动已结束"):before?"发送时段未开始":!model.plan?"待估算基准":closed?"当日估算已结束":"日内估算 · 次日核定";
+    field("day",short(day)+" · "+stage);
     vals.forEach((v,i)=>{
-      if(model.values[i]!==v||oldMax!==scale)write(live[i],known?v:null,scale);
-      if(model.values[i]!==undefined&&entries[i]!==model.latest[i]&&entries[i]&&!reduceMotion.matches){
+      if(model.known!==known||model.values[i]!==v||oldMax!==scale)write(live[i],known?v:null,scale);
+      if(!closed&&model.values[i]!==undefined&&entries[i]!==model.latest[i]&&entries[i]&&!reduceMotion.matches){
         live[i].li.classList.add("flash");setTimeout(()=>live[i].li.classList.remove("flash"),600);
       }
     });
-    model.values=vals;model.latest=entries;
+    model.values=vals;model.latest=entries;model.known=known;
     const fraction=booked===base?1:Math.max(0,Math.min(1,1-unshown/(booked-base)));
     volumeWheel(known?base:null,booked,fraction);incomeWheel(known?base:null,booked,fraction);
     board.classList.toggle("is-sending",known&&elapsed>=0&&elapsed<duration&&(Number.isFinite(next)||booked>base));
     field("day-subcount",(known?count(total):"—")+" 万条");field("day-submoney",(known?cash(total):"—")+" 万元");
     let idx=-1;entries.forEach((e,i)=>{if(e&&(idx<0||e.at>entries[idx].at))idx=i;});
-    field("batch-city",idx<0?(known?"暂无新增":"暂无报送"):CONFIG.cities[idx]);
-    field("batch-increase",idx<0?"":"+"+fmt(entries[idx].amount)+" 条");
-    field("batch-income",idx<0?"":"预计收入 +"+fmt(entries[idx].amount*CONFIG.unitPrice)+" 元");
-    const untilNext=(next-elapsed)*1000/speed;
+    const showRecent=idx>=0&&!before&&!closed;
+    field("batch-city",showRecent?CONFIG.cities[idx]:closed&&model.plan?"待次日核定":before&&inCampaign?String(CONFIG.startHour).padStart(2,"0")+":00 起算":known?"暂无新增":"—");
+    field("batch-increase",showRecent?"+"+fmt(entries[idx].amount)+" 条":"");
+    field("batch-income",showRecent?"预计收入 +"+fmt(entries[idx].amount*CONFIG.unitPrice)+" 元":"");
+    const untilNext=(next-elapsed)*1000;
     if(!document.hidden)timer=setTimeout(tick,booked>base?32:Math.max(16,Math.min(1000-now%1000,untilNext)));
   }
   tick();document.addEventListener("visibilitychange",()=>{clearTimeout(timer);if(!document.hidden)tick();});
